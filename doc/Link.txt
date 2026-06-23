@@ -1,0 +1,139 @@
+https://code.claude.com/docs/en/mcp?utm_source=chatgpt.com
+
+cấu hình Claude Code kết nối tới MCP Gateway.
+
+Cách 1: MCP Gateway chạy HTTP (khuyến nghị)
+
+Ví dụ Gateway của bạn:
+
+https://mcp.company.com/mcp
+
+Thêm vào Claude Code:
+
+claude mcp add --transport http company-mcp https://mcp.company.com/mcp
+
+Hoặc nếu cần Bearer token:
+
+claude mcp add \
+  --transport http \
+  company-mcp \
+  https://mcp.company.com/mcp \
+  --header "Authorization: Bearer xxx"
+
+Claude Code hỗ trợ kết nối tới remote MCP server qua HTTP và tự động load tool từ server.
+
+Kiểm tra kết nối
+claude mcp list
+
+Ví dụ:
+
+company-mcp: https://mcp.company.com/mcp (HTTP)
+
+Xem chi tiết:
+
+claude mcp get company-mcp
+
+Hoặc trong Claude Code:
+
+/mcp
+
+để xem server đã connect chưa và có bao nhiêu tools.
+
+Claude sẽ biết gọi tool như thế nào?
+
+Khi Claude kết nối lần đầu:
+
+Claude Code
+      |
+      +--> tools/list
+      |
+      v
+MCP Gateway
+
+Gateway trả về:
+
+[
+  {
+    "name": "search_high_priority_tasks",
+    "description": "Search Jira tasks with High priority"
+  },
+  {
+    "name": "search_open_incidents",
+    "description": "Search active incidents"
+  }
+]
+
+Claude sẽ đưa metadata này vào quá trình reasoning.
+
+Sau đó user hỏi:
+
+Hôm nay có mấy task high level?
+
+Claude sẽ suy luận:
+
+Need tool:
+search_high_priority_tasks
+
+rồi tự gọi:
+
+tools/call
+
+đến MCP Gateway.
+
+Nếu bạn vẫn giữ API riêng
+
+Ví dụ hiện tại bạn đang có:
+
+POST /api/v1/mcp/invoke
+
+thì Claude Code sẽ không biết API này tồn tại.
+
+Bạn phải viết thêm một lớp MCP Adapter:
+
+Claude Code
+     |
+MCP Protocol
+     |
+MCP Gateway Adapter
+     |
+REST API nội bộ
+     |
+Event Hub
+
+Hoặc tốt hơn:
+
+Claude Code
+      |
+      v
+MCP Gateway
+      |
+      v
+Event Hub
+
+Trong đó Gateway implement MCP protocol trực tiếp.
+
+Thiết kế mình khuyên cho dự án của bạn
+mcp-gateway
+├── Authentication
+├── Authorization
+├── Agent Registry
+├── Tool Registry
+├── Event Hub Client
+│
+├── MCP Endpoint
+│   ├── tools/list
+│   ├── tools/call
+│   └── resources/list
+│
+└── Internal APIs
+    └── /api/*
+
+Bên ngoài nói chuyện bằng MCP chuẩn để Claude Code, Cursor, VSCode Agent dùng được.
+
+Bên trong vẫn là Java, RBAC, JWT, Routing theo thiết kế của bạn.
+
+Như vậy chỉ cần:
+
+claude mcp add --transport http company-mcp https://mcp.company.com/mcp
+
+là Claude Code sẽ tự discover tool và tự gọi MCP Gateway khi người dùng hỏi về Jira, GitLab hoặc Grafana.
